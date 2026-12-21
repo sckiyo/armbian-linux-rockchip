@@ -1537,6 +1537,8 @@ patternProperties:
     description: Traverse Technologies Australia Pty Ltd
   "^tronfy,.*":
     description: Tronfy
+  "^tronlong,.*":
+    description: Guangzhou Tronlong Electronic Technology Co., Ltd.
   "^tronsmart,.*":
     description: Tronsmart
   "^truly,.*":
