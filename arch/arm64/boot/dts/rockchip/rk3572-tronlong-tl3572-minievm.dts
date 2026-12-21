@@ -1,0 +1,495 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Copyright (c) 2025 Rockchip Electronics Co., Ltd.
+ * Copyright (c) 2026 sckiyo <sckiyo@outlook.com>
+ *
+ */
+
+/dts-v1/;
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
+#include <dt-bindings/leds/common.h>
+#include <dt-bindings/pinctrl/rockchip.h>
+#include <dt-bindings/usb/pd.h>
+
+#include "rk3572.dtsi"
+#include "rk3572-rk806.dtsi"
+#include "rk3572-linux.dtsi"
+
+/ {
+	model = "Tronlong TL3572-MiniEVM";
+	compatible = "tronlong,tl3572-minievm", "rockchip,rk3572";
+
+	aliases {
+		mmc0 = &sdhci;
+		mmc1 = &sdmmc0;
+	};
+
+	chosen {
+		/* The boot script passes the kernel command line. */
+		/delete-property/ bootargs;
+	};
+
+	adc_keys: adc-keys {
+		compatible = "adc-keys";
+		io-channels = <&saradc 1>;
+		io-channel-names = "buttons";
+		keyup-threshold-microvolt = <1800000>;
+		poll-interval = <100>;
+
+		/* USER KEY1 / RECOVERY: SARADC_IN1 to GND */
+		user-key {
+			label = "recovery";
+			linux,code = <KEY_VENDOR>;
+			press-threshold-microvolt = <17000>;
+		};
+	};
+
+	hdmi_sound: hdmi-sound {
+		compatible = "rockchip,hdmi";
+		rockchip,mclk-fs = <128>;
+		rockchip,card-name = "rockchip-hdmi";
+		rockchip,cpu = <&sai4>;
+		rockchip,codec = <&hdmi>;
+		rockchip,jack-det;
+	};
+
+	leds {
+		compatible = "gpio-leds";
+		pinctrl-names = "default";
+		pinctrl-0 = <&led1_gpio &led2_gpio>;
+
+		led-0 {
+			function = LED_FUNCTION_ACTIVITY;
+			color = <LED_COLOR_ID_GREEN>;
+			gpios = <&gpio0 RK_PB6 GPIO_ACTIVE_HIGH>;
+			linux,default-trigger = "heartbeat";
+		};
+
+		led-1 {
+			function = LED_FUNCTION_STATUS;
+			color = <LED_COLOR_ID_GREEN>;
+			gpios = <&gpio4 RK_PB5 GPIO_ACTIVE_HIGH>;
+		};
+	};
+
+	sound {
+		compatible = "rockchip,multicodecs-card";
+		rockchip,card-name = "tl3572-es8390";
+		rockchip,format = "i2s";
+		rockchip,mclk-fs = <256>;
+		rockchip,cpu = <&sai0>;
+		rockchip,codec = <&es8390>;
+		/* HP_DET_L is high with a headset plugged in. PHONE_CTL is high when muted. */
+		hp-det-gpios = <&gpio4 RK_PB4 GPIO_ACTIVE_HIGH>;
+		hp-con-gpios = <&gpio0 RK_PD3 GPIO_ACTIVE_LOW>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&hp_det_gpio &hp_con_gpio>;
+		rockchip,audio-routing =
+			"Headphone", "HPOL",
+			"Headphone", "HPOR",
+			"Headphone", "Headphone Power",
+			"INPUT2", "Headset Mic";
+	};
+
+	/* 5 V that the carrier board supplies to the SoM. */
+	vcc5v0_sys_s5: regulator-vcc5v0-sys-s5 {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc5v0_sys_s5";
+		regulator-always-on;
+		regulator-boot-on;
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
+	};
+
+	/* 2.1 V input of the RK806 LDOs on the SoM. */
+	vcc_ldo_s3: regulator-vcc-ldo-s3 {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc_ldo_s3";
+		regulator-always-on;
+		regulator-boot-on;
+		regulator-min-microvolt = <2100000>;
+		regulator-max-microvolt = <2100000>;
+	};
+
+	/* 3.3 V that the SoM supplies to the carrier board. */
+	vcc_3v3_som: regulator-vcc-3v3-som {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc_3v3_som";
+		regulator-always-on;
+		regulator-boot-on;
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+	};
+
+	/* 5 V for the USB-C port. GPIO0_C2 low turns the load switch on. */
+	vbus5v0_typec: regulator-vbus5v0-typec {
+		compatible = "regulator-fixed";
+		regulator-name = "vbus5v0_typec";
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
+		gpio = <&gpio0 RK_PC2 GPIO_ACTIVE_LOW>;
+		enable-active-high;
+		pinctrl-names = "default";
+		pinctrl-0 = <&usb_drd0_pwren>;
+	};
+
+	/* CH482D: 1:2 SuperSpeed mux. Select low connects TX1/RX1. */
+	usb3_switch: usb3-switch {
+		compatible = "gpio-sbu-mux";
+		select-gpios = <&gpio0 RK_PD2 GPIO_ACTIVE_HIGH>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&usb3_switch_sel>;
+		orientation-switch;
+	};
+};
+
+&combphy0_psu {
+	status = "okay";
+};
+
+&combphy1_psu {
+	status = "okay";
+};
+
+&cpu_l0 {
+	cpu-supply = <&vdd_cpu_lit_s0>;
+};
+
+&cpu_l4 {
+	cpu-supply = <&vdd_cpu_lit_s0>;
+};
+
+&cpu_b0 {
+	cpu-supply = <&vdd_cpu_big_s0>;
+};
+
+&crypto {
+	status = "okay";
+};
+
+&display_subsystem {
+	status = "okay";
+};
+
+/* ETH1 socket. The PHY adds the RX delay, the MAC adds the TX delay. */
+&gmac0 {
+	phy-mode = "rgmii-rxid";
+	clock_in_out = "output";
+	pinctrl-names = "default";
+	pinctrl-0 = <&eth0_miim_pins &eth0_tx_bus2_pins &eth0_rx_bus2_pins
+		     &eth0_rgmii_clk_pins &eth0_rgmii_bus_pins>;
+	phy-handle = <&rgmii_phy0>;
+	tx_delay = <0x20>;
+	status = "okay";
+};
+
+/* ETH2 socket. RGMII runs at 1.8 V on this port. */
+&gmac1 {
+	phy-mode = "rgmii-rxid";
+	clock_in_out = "output";
+	pinctrl-names = "default";
+	pinctrl-0 = <&eth1m1_miim_pins &eth1m1_tx_bus2_pins &eth1m1_rx_bus2_pins
+		     &eth1m1_rgmii_clk_pins &eth1m1_rgmii_bus_pins>;
+	phy-handle = <&rgmii_phy1>;
+	tx_delay = <0x20>;
+	status = "okay";
+};
+
+&gpio0 {
+	/* USB_HUB_RST# has a pull-up. Drive it so that the hub never enters reset. */
+	usb-hub-rst-hog {
+		gpio-hog;
+		gpios = <RK_PC0 GPIO_ACTIVE_HIGH>;
+		output-high;
+		line-name = "usb-hub-rst";
+	};
+
+	/* HDMI_TX_ON_H low terminates the TMDS lines to GND. */
+	hdmi-tx-on-hog {
+		gpio-hog;
+		gpios = <RK_PD1 GPIO_ACTIVE_HIGH>;
+		output-high;
+		line-name = "hdmi-tx-on";
+	};
+};
+
+&gpu {
+	mali-supply = <&vdd_gpu_s0>;
+	status = "okay";
+};
+
+&hdmi {
+	status = "okay";
+};
+
+&hdmi_in_vp0 {
+	status = "okay";
+};
+
+&hdptxphy {
+	status = "okay";
+};
+
+&i2c1 {
+	status = "okay";
+
+	usbc0: husb311@4e {
+		compatible = "hynetek,husb311";
+		reg = <0x4e>;
+		interrupt-parent = <&gpio2>;
+		interrupts = <RK_PB0 IRQ_TYPE_LEVEL_LOW>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&usbc0_int>;
+		vbus-supply = <&vbus5v0_typec>;
+		status = "okay";
+
+		usb_con0: connector {
+			compatible = "usb-c-connector";
+			label = "USB-C";
+			data-role = "dual";
+			power-role = "dual";
+			try-power-role = "sink";
+			op-sink-microwatt = <1000000>;
+			orientation-switch = <&usb3_switch &u2phy0>;
+			usb-role-switch = <&usb_drd0_dwc3>;
+
+			sink-pdos = <PDO_FIXED(5000, 1000, PDO_FIXED_DATA_SWAP | PDO_FIXED_USB_COMM | PDO_FIXED_EXTPOWER | PDO_FIXED_DUAL_ROLE)>;
+			source-pdos = <PDO_FIXED(5000, 1000, PDO_FIXED_DATA_SWAP | PDO_FIXED_USB_COMM | PDO_FIXED_EXTPOWER | PDO_FIXED_DUAL_ROLE)>;
+		};
+	};
+};
+
+&i2c6 {
+	status = "okay";
+
+	es8390: audio-codec@11 {
+		compatible = "everest,es8390", "everest,es8389";
+		reg = <0x11>;
+		#sound-dai-cells = <0>;
+		clocks = <&mclkout_sai0>;
+		clock-names = "mclk";
+		assigned-clocks = <&mclkout_sai0>;
+		assigned-clock-rates = <12288000>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&sai0m1_mclk_pins>;
+	};
+};
+
+&iep {
+	status = "okay";
+};
+
+&iep_mmu {
+	status = "okay";
+};
+
+&jpegd {
+	status = "okay";
+};
+
+&jpege {
+	status = "okay";
+};
+
+&jpeg_mmu {
+	status = "okay";
+};
+
+&mdio0 {
+	rgmii_phy0: ethernet-phy@0 {
+		compatible = "ethernet-phy-ieee802.3-c22";
+		reg = <0x0>;
+		reset-gpios = <&gpio0 RK_PC1 GPIO_ACTIVE_LOW>;
+		reset-assert-us = <20000>;
+		reset-deassert-us = <100000>;
+	};
+};
+
+&mdio1 {
+	rgmii_phy1: ethernet-phy@1 {
+		compatible = "ethernet-phy-ieee802.3-c22";
+		reg = <0x1>;
+		reset-gpios = <&gpio0 RK_PB7 GPIO_ACTIVE_LOW>;
+		reset-assert-us = <20000>;
+		reset-deassert-us = <100000>;
+	};
+};
+
+&mpp_srv {
+	status = "okay";
+};
+
+&pinctrl {
+	audio {
+		hp_det_gpio: hp-det-gpio {
+			rockchip,pins = <4 RK_PB4 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+
+		hp_con_gpio: hp-con-gpio {
+			rockchip,pins = <0 RK_PD3 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+
+	leds {
+		led1_gpio: led1-gpio {
+			rockchip,pins = <0 RK_PB6 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+
+		led2_gpio: led2-gpio {
+			rockchip,pins = <4 RK_PB5 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+
+	usb {
+		usb3_switch_sel: usb3-switch-sel {
+			rockchip,pins = <0 RK_PD2 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+
+		usb_drd0_pwren: usb-drd0-pwren {
+			rockchip,pins = <0 RK_PC2 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+
+		usbc0_int: usbc0-int {
+			rockchip,pins = <2 RK_PB0 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+	};
+};
+
+&rga2_core0 {
+	status = "okay";
+};
+
+&rga2_core0_mmu {
+	status = "okay";
+};
+
+&rknpu {
+	rknpu-supply = <&vdd_npu_s0>;
+	status = "okay";
+};
+
+&rknpu_mmu {
+	status = "okay";
+};
+
+&rkvdec {
+	status = "okay";
+};
+
+&rkvdec_mmu {
+	status = "okay";
+};
+
+&rkvenc {
+	status = "okay";
+};
+
+&rkvenc_mmu {
+	status = "okay";
+};
+
+&route_hdmi {
+	status = "okay";
+};
+
+&sai0 {
+	status = "okay";
+	pinctrl-names = "default";
+	pinctrl-0 = <&sai0m1_sclk_pins &sai0m1_lrck_pins
+		     &sai0m1_sdo0_pins &sai0m1_sdi0_pins>;
+};
+
+/* SAI4 carries HDMI audio only. */
+&sai4 {
+	status = "okay";
+	/delete-property/ pinctrl-names;
+	/delete-property/ pinctrl-0;
+};
+
+&saradc {
+	status = "okay";
+	vref-supply = <&vccio_1v8_s0>;
+};
+
+&sdhci {
+	bus-width = <8>;
+	no-sdio;
+	no-sd;
+	non-removable;
+	max-frequency = <200000000>;
+	mmc-hs400-1_8v;
+	mmc-hs400-enhanced-strobe;
+	pinctrl-names = "default";
+	pinctrl-0 = <&emmc_rstnout_pins &emmc_bus8_pins &emmc_clk_pins
+		     &emmc_cmd_pins &emmc_strb_pins>;
+	status = "okay";
+};
+
+/*
+ * The carrier board sets no SD IO voltage; the SoM brings its SD IO LDO out as VDD_SD_ADJ.
+ * UHS modes stay off until the LDO is confirmed on hardware.
+ */
+&sdmmc0 {
+	bus-width = <4>;
+	cap-sd-highspeed;
+	disable-wp;
+	no-mmc;
+	no-sdio;
+	vmmc-supply = <&vcc_3v3_som>;
+	vqmmc-supply = <&vccio_sd_s0>;
+	status = "okay";
+};
+
+&tsadc {
+	status = "okay";
+};
+
+&u2phy0 {
+	orientation-switch;
+	status = "okay";
+};
+
+/* USB_DRD0_VBUSDET is pulled up on the carrier board. */
+&u2phy0_otg {
+	rockchip,typec-vbus-det;
+	status = "okay";
+};
+
+&u2phy1 {
+	status = "okay";
+};
+
+&u2phy1_otg {
+	status = "okay";
+};
+
+&usb_drd0_dwc3 {
+	dr_mode = "otg";
+	usb-role-switch;
+	status = "okay";
+};
+
+/* USB 3.0 hub upstream port. */
+&usb_drd1_dwc3 {
+	dr_mode = "host";
+	status = "okay";
+};
+
+&vdpp {
+	status = "okay";
+};
+
+&vop {
+	status = "okay";
+};
+
+&vop_mmu {
+	status = "okay";
+};
+
+/* The debug UART is a CH340T on the carrier board. It is set to 115200 baud. */
+&{/fiq-debugger} {
+	rockchip,baudrate = <115200>;
+};
