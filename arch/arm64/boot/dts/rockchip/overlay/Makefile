@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0
 # Armbian overlays. 6.12 builds .dtbo from .dtso via scripts/Makefile.dtbs.
 dtb-$(CONFIG_ARCH_ROCKCHIP) += \
+	100ask-dshanpi-a1-cm5-rpi-luckfox-dsi-800-480.dtbo \
 	armsom-cm5-io-camera-imx219-cs0.dtbo \
 	armsom-cm5-io-camera-ov13850-cs1.dtbo \
 	armsom-cm5-io-display-10hd.dtbo \

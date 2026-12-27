@@ -1,0 +1,142 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Luckfox 4.3" DSI display, 800x480, on a Raspberry Pi CM5 carrier.
+ *
+ * The panel carries a TC358762 DSI-to-DPI bridge. The panel shows a picture
+ * only with a single DSI lane and without rockchip,lane-rate; with two
+ * lanes or with the lane rate forced, the panel stays black while the host
+ * reports a healthy link. The reason is not known. The panel also shows a
+ * picture with panel-init-sequence removed, so the sequence from the
+ * vendor SDK is kept as shipped but is not what brings the panel up.
+ * Brightness follows a potentiometer on the panel board, so there is no
+ * backlight node. The FT5x06 touch controller answers on the display I2C
+ * bus, but the Raspberry Pi display connector carries no touch interrupt,
+ * so the overlay leaves it out.
+ */
+
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/display/drm_mipi_dsi.h>
+
+/ {
+	compatible = "rockchip,rk3576";
+
+	fragment@0 {
+		target = <&dsi>;
+
+		__overlay__ {
+			status = "okay";
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			panel@0 {
+				compatible = "simple-panel-dsi";
+				reg = <0>;
+				status = "okay";
+
+				reset-delay-ms = <10>;
+				enable-delay-ms = <10>;
+				prepare-delay-ms = <10>;
+				unprepare-delay-ms = <10>;
+				disable-delay-ms = <60>;
+
+				width-mm = <154>;
+				height-mm = <85>;
+
+				dsi,flags = <(MIPI_DSI_MODE_VIDEO | MIPI_DSI_MODE_VIDEO_BURST |
+					      MIPI_DSI_MODE_LPM | MIPI_DSI_MODE_NO_EOT_PACKET)>;
+				dsi,format = <MIPI_DSI_FMT_RGB888>;
+				dsi,lanes = <1>;
+				bpc = <8>;
+
+				panel-init-sequence = [
+					29 00 06 10 02 03 00 00 00
+					29 00 06 64 01 0c 00 00 00
+					29 00 06 68 01 0c 00 00 00
+					29 00 06 44 01 00 00 00 49
+					29 00 06 48 01 00 00 00 00
+					29 00 06 14 01 15 00 00 00
+					29 00 06 50 04 60 00 00 00
+					29 00 06 20 04 52 01 10 00
+					29 00 06 24 04 14 00 1a 00
+					29 00 06 28 04 20 03 69 00
+					29 00 06 2c 04 02 00 15 00
+					29 00 06 30 04 e0 01 07 00
+					29 00 06 34 04 01 00 00 00
+					29 00 06 64 04 0f 04 00 00
+					29 00 06 01 01 01 00 00 00
+					29 00 06 02 02 01 00 00 00
+				];
+
+				display-timings {
+					native-mode = <&dsi_timing0>;
+
+					dsi_timing0: timing0 {
+						clock-frequency = <30000000>;
+						hactive = <800>;
+						vactive = <480>;
+						hsync-len = <45>;
+						hfront-porch = <131>;
+						hback-porch = <2>;
+						vsync-len = <22>;
+						vfront-porch = <7>;
+						vback-porch = <2>;
+						hsync-active = <0>;
+						vsync-active = <0>;
+						de-active = <0>;
+						pixelclk-active = <0>;
+					};
+				};
+
+				ports {
+					#address-cells = <1>;
+					#size-cells = <0>;
+
+					port@0 {
+						reg = <0>;
+						panel_in_dsi: endpoint {
+							remote-endpoint = <&dsi_out_panel>;
+						};
+					};
+				};
+			};
+
+			ports {
+				#address-cells = <1>;
+				#size-cells = <0>;
+
+				port@1 {
+					reg = <1>;
+					dsi_out_panel: endpoint {
+						remote-endpoint = <&panel_in_dsi>;
+					};
+				};
+			};
+		};
+	};
+
+	fragment@1 {
+		target = <&mipidcphy0>;
+
+		__overlay__ {
+			status = "okay";
+		};
+	};
+
+	fragment@2 {
+		target = <&dsi_in_vp1>;
+
+		__overlay__ {
+			status = "okay";
+		};
+	};
+
+	fragment@3 {
+		target = <&route_dsi>;
+
+		__overlay__ {
+			status = "disabled";
+		};
+	};
+};
